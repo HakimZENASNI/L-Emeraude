@@ -17,11 +17,12 @@ window.INFOS = {
   itineraire: 'https://www.google.com/maps/search/?api=1&query=Restaurant+L%27%C3%A9meraude+14+quai+Hippolyte+Ja%C3%BFr+69009+Lyon',
 
   // Réservation en ligne : suivez installation/guide.html, puis collez entre
-  // les guillemets de « moteur » l'adresse donnée par Google (elle finit par /exec).
-  // Tant que c'est vide, la page fonctionne en essai sur votre ordinateur, et
+  // les guillemets de « moteur » l'adresse donnée par Google : elle commence par
+  // https://script.google.com/macros/s/ et finit par /exec.
+  // Tant que c'est vide, la page fonctionne en essai sur votre ordinateur et GitHub, et
   // renvoie vers le téléphone et « secours » si le site est déjà en ligne.
   reservation: {
-    moteur: 'https://script.googleusercontent.com/macros/echo?user_content_key=AYwcFupp4NV96rMRQm59a3tqC42IsOZ3Xt_SDuDEv9U_3EI1J-7Bw_yxSuspvuX3CA-MdmNINEyWoxYrdKq99esVGTgHOJrQV5w515H_tjuU41IpxmrMAHNcGtMRv3qzKIOBuJsrMUo42uf0o2iWqx7xqFmHX9ZVBQvSEwMbWd_xAmJqk4pDz2xE46iGTtIGAqwe4D5W0FCUXQihFOn0LqSFH_w7DZ6wsESmWQCkqXZigYpjTf1lSWRpuRJ6JmuA1tHytGdVOoInDItLZC-Ep2OeJLuBprUmhw&lib=Mu44B4M3DMpVSz5YOyTsxBTyVSOmWRBnc',
+    moteur: 'https://script.google.com/macros/s/AKfycbytOANZjd9BcwerxZyFy9lSnLDSEV_GlmjoBmWadOf3QNSwVI-kLNcIIpzWbSbbPzy1/exec',
     secours: 'https://emeraude.eatbu.com/?lang=fr#reservation',
   },
 
