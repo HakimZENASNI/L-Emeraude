@@ -1,13 +1,25 @@
 /* Partagé par reservation.html et gestion.html : parle au moteur de
-   réservation (Google), ou à sa copie d'essai sur votre ordinateur. */
+   réservation (Google), ou à sa copie d'essai. L'essai ne marche que sur
+   votre ordinateur et sur GitHub Pages : sur le vrai site du restaurant, un
+   client ne doit jamais croire qu'il a réservé alors que rien n'est branché. */
 {
 const config = window.INFOS.reservation;
+const github = /\.github\.io$/.test(location.hostname);
 const local = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const mode = config.moteur ? 'reel' : local ? 'demo' : 'absent';
+const mode = config.moteur ? 'reel' : local || github ? 'demo' : 'absent';
 
 const charger = (src) => new Promise((oui, non) => { const s = document.createElement('script'); s.src = src; s.onload = oui; s.onerror = non; document.head.append(s); });
+/* en ligne, un serveur peut refuser d'exécuter un .txt : on le lit, puis on l'exécute */
+const chargerTexte = async (src) => {
+  if (location.protocol === 'file:') return charger(src);
+  const r = await fetch(src);
+  if (!r.ok) throw new Error(`${src} est introuvable`);
+  const s = document.createElement('script');
+  s.textContent = await r.text();
+  document.head.append(s);
+};
 let pret = null;
-const demo = () => pret = pret || charger('installation/simulateur.js').then(() => charger('installation/moteur-google.txt')).then(() => DEMO.preparer());
+const demo = () => pret = pret || charger('installation/simulateur.js').then(() => chargerTexte('installation/moteur-google.txt')).then(() => DEMO.preparer());
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -49,7 +61,7 @@ window.RESA = {
 if (mode === 'demo') {
   const b = document.createElement('aside');
   b.className = 'essai';
-  b.innerHTML = '<p>Mode essai : aucun e-mail ne part.</p><button type="button" data-mails>Voir les e-mails</button><button type="button" data-zero>Recommencer</button>';
+  b.innerHTML = '<p>Démonstration : aucune table n’est vraiment réservée.</p><button type="button" data-mails>Voir les e-mails</button><button type="button" data-zero>Recommencer</button>';
   document.body.append(b);
   const d = document.createElement('dialog');
   d.className = 'boite courrier';
