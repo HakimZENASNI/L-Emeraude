@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L’Émeraude, restaurant à Lyon 9</title>
+<meta name="description" content="L’Émeraude, restaurant sur les quais de Saône à Lyon 9 : cuisine française et italienne faite maison, halal, desserts de la chef. Réservation au 04 87 61 00 97.">
+<meta name="theme-color" content="#292622">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 260 220'%3E%3Cpath fill='none' stroke='%23d49653' stroke-width='14' stroke-linejoin='round' d='M80 10H160L226 64L120 190L14 64ZM14 64L78 90H162L226 64M78 90L120 190L162 90'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://images.unsplash.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300&family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="gemme" viewBox="0 0 240 200">
+    <path pathLength="1" d="M80 10H160L192 34L226 64L120 190L14 64L48 34Z"/>
+    <path pathLength="1" d="M48 34L88 58H152L192 34"/>
+    <path pathLength="1" d="M88 58L78 90M152 58L162 90"/>
+    <path pathLength="1" d="M14 64L78 90H162L226 64"/>
+    <path pathLength="1" d="M78 90L120 190L162 90"/>
+  </symbol>
+</svg>
+
+<!-- ouverture : la gemme du logo se dessine -->
+<div class="intro" aria-hidden="true">
+  <svg viewBox="0 0 240 200">
+    <path pathLength="1" d="M80 10H160L192 34L226 64L120 190L14 64L48 34Z"/>
+    <path pathLength="1" d="M48 34L88 58H152L192 34"/>
+    <path pathLength="1" d="M88 58L78 90M152 58L162 90"/>
+    <path pathLength="1" d="M14 64L78 90H162L226 64"/>
+    <path pathLength="1" d="M78 90L120 190L162 90"/>
+  </svg>
+</div>
+
+<div class="curseur" aria-hidden="true"></div>
+<div class="suiveur" aria-hidden="true"><img alt=""><img alt=""></div>
+
+<header class="nav">
+  <a class="logo" href="#accueil" aria-label="L’Émeraude, retour en haut"><svg><use href="#gemme"/></svg></a>
+  <nav aria-label="Navigation principale">
+    <a href="#signatures" data-roule>Signatures</a>
+    <a href="#carte" data-roule>La carte</a>
+    <a href="#desserts" data-roule>Desserts</a>
+    <a href="#venir" data-roule>Venir</a>
+  </nav>
+  <a class="btn petit" href="reservation.html" data-roule data-aimant>Réserver</a>
+  <button class="burger" aria-expanded="false" aria-controls="menu" aria-label="Ouvrir le menu"><i></i><i></i></button>
+</header>
+
+<div class="menu" id="menu" inert>
+  <a href="#signatures">Signatures</a>
+  <a href="#carte">La carte</a>
+  <a href="#desserts">Desserts</a>
+  <a href="#venir">Venir</a>
+  <a href="reservation.html">Réserver</a>
+</div>
+
+<main>
+  <section class="hero" id="accueil">
+    <p class="duo" aria-hidden="true"><span>Fait</span><span>maison</span></p>
+    <div class="hero-ouvre">
+      <div class="hero-clip">
+        <img class="hero-photo" src="https://images.unsplash.com/photo-1782834294806-d0431419f024?auto=format&fit=crop&w=2000&q=75" alt="Salle de restaurant baroque, lustre en cristal et papier peint émeraude" fetchpriority="high">
+        <canvas class="gemme" aria-hidden="true"></canvas>
+        <p class="meta g"><span>Quai de Saône, Lyon 9</span></p>
+        <p class="meta d"><span>Cuisine maison, halal, sans alcool</span></p>
+        <h1 aria-label="L’Émeraude">L’Émeraude</h1>
+      </div>
+    </div>
+  </section>
+
+  <section class="manifeste">
+    <p class="phrase">À L’Émeraude, la carte change avec les saisons. <i class="lucarne" data-photo="1628885363743-fbf9c98d4196"></i> Des produits frais, une cuisine française qui regarde vers l’Italie, <i class="lucarne" data-photo="1607116176195-b81b1f41f536"></i> une salle baroque au bord de la Saône, et des desserts préparés ici, <i class="lucarne" data-photo="1769655103034-6a8abfa7523b"></i> par la chef.</p>
+    <ul class="reperes">
+      <li><b>70 places</b>dans une salle baroque</li>
+      <li><b>Terrasse</b>ouverte en été</li>
+      <li><b>Halal</b>carte certifiée AVS</li>
+      <li><b>Sans alcool</b>pour toute la table</li>
+    </ul>
+  </section>
+
+  <section class="defile" aria-hidden="true">
+    <div class="rang"></div>
+    <div class="rang"></div>
+  </section>
+
+  <section class="signatures" id="signatures" aria-label="Plats signatures">
+    <div class="scene"></div>
+  </section>
+
+  <section class="carte" id="carte">
+    <h2 class="titre">La carte</h2>
+    <div class="colonnes">
+      <nav class="rayons" aria-label="Rubriques de la carte"></nav>
+      <div class="liste"></div>
+    </div>
+    <p class="note">Carte indicative : elle change avec les saisons. Appelez-nous pour les plats du jour, les allergènes et les tarifs.</p>
+  </section>
+
+  <section class="desserts" id="desserts">
+    <h2 class="croise"><span>Les desserts</span><span>de la chef</span></h2>
+    <div class="vitrine"></div>
+  </section>
+
+  <section class="avis">
+    <div class="score">
+      <p class="chiffre"><span id="chiffre">4,7</span><small>/5</small></p>
+      <div>
+        <p class="etoiles" aria-hidden="true"><span>★★★★★</span><span>★★★★★</span></p>
+        <p id="note-texte"></p>
+      </div>
+    </div>
+    <div class="cartes"></div>
+  </section>
+
+  <section class="venir" id="venir">
+    <div class="quai"><img src="https://images.unsplash.com/photo-1575997833878-6774e83a490c?auto=format&fit=crop&w=2000&q=75" alt="Les quais de Saône à Lyon, la nuit" loading="lazy"></div>
+    <div class="venir-texte">
+      <h2 class="titre">Sur le quai</h2>
+      <div class="infos">
+        <div>
+          <p class="statut"></p>
+          <address></address>
+          <a class="lien" id="itineraire" target="_blank" rel="noopener">Voir l’itinéraire</a>
+          <p class="services">Wifi gratuit, à emporter, accès aux personnes à mobilité réduite. Espèces et cartes acceptées.</p>
+        </div>
+        <table><caption>Horaires d’ouverture</caption><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="reserver" id="reserver">
+    <canvas class="gemme" aria-hidden="true"></canvas>
+    <h2 class="titre">Une table pour ce soir ?</h2>
+    <div class="actions">
+      <a class="btn" href="reservation.html" data-roule data-aimant>Réserver en ligne</a>
+      <a class="btn" id="tel" data-roule data-aimant>Appeler</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p class="mot" aria-hidden="true">L’Émeraude</p>
+  <div class="bas">
+    <p>14 quai Hippolyte Jaÿr, 69009 Lyon</p>
+    <p>Photos d’illustration : Unsplash</p>
+    <a href="#accueil" class="lien">Retour en haut</a>
+  </div>
+  <p class="signature"><span>Signé</span> <b>Hakim ZENASNI</b>
+    <svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 9C60 3 118 3 172 7S262 12 298 4"/></svg>
+  </p>
+</footer>
+
+<script src="infos.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

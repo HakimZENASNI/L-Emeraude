@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Brancher les réservations, L’Émeraude</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300&family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<style>
+body { font-size: 17px; line-height: 1.55; }
+main { max-width: 720px; margin: 0 auto; padding: 60px 20px 120px; }
+h1 { font: 300 clamp(48px, 9vw, 84px)/.9 var(--serif); letter-spacing: -.04em; text-transform: uppercase; }
+h2 { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--pierre); font: 300 34px/1.1 var(--serif); letter-spacing: -.03em; }
+p, ol, table { margin-top: 16px; }
+ol { padding-left: 24px; }
+ol ::marker { font-weight: 700; }
+li { padding: 5px 0 5px 4px; }
+a { text-decoration: underline; text-underline-offset: 3px; }
+code { padding: 1px 6px; background: var(--lin); font: 15px/1.4 Consolas, monospace; overflow-wrap: anywhere; }
+table { font-size: 16px; }
+tr, tr:last-child { border-color: var(--pierre); }
+th { width: 42%; padding-right: 20px; }
+td { text-align: left; }
+tr:hover th, tr:hover td { transform: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>Brancher les réservations</h1>
+<p>Les réservations s’enregistrent dans une feuille Google, et les e-mails partent de votre compte Gmail. Il n’y a ni abonnement ni commission. Utilisez le compte Google du restaurant, pas un compte personnel.</p>
+
+<h2>1. Créer la feuille</h2>
+<ol>
+<li>Connectez-vous au compte Google du restaurant, puis ouvrez <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>. Nommez la feuille « Réservations L’Émeraude ».</li>
+<li>Dans le menu, choisissez <b>Extensions</b>, puis <b>Apps Script</b>.</li>
+<li>Effacez les quelques lignes affichées. Ouvrez <code>moteur-google.txt</code> (à côté de ce guide), copiez tout et collez.</li>
+<li>Enregistrez avec Ctrl + S.</li>
+</ol>
+
+<h2>2. Lancer l’installation</h2>
+<ol>
+<li>En haut, choisissez la fonction <code>installer</code>, puis cliquez sur <b>Exécuter</b>.</li>
+<li>Google demande une autorisation. Il affiche un avertissement, car ce programme est privé et n’a pas été validé par Google : cliquez sur <b>Paramètres avancés</b>, puis sur le lien pour continuer.</li>
+<li>Revenez à la feuille : quatre onglets sont apparus.</li>
+</ol>
+
+<h2>3. Vérifier les réglages</h2>
+<p>Tout se change dans la feuille, à tout moment, sans toucher au site.</p>
+<table>
+<tr><th scope="row">Adresse du site</th><td>À remplir. Elle sert aux liens « Annuler » dans les e-mails.</td></tr>
+<tr><th scope="row">Couverts en ligne par service</th><td>40 par défaut, pour une salle de 70 places. Gardez de la marge pour le téléphone.</td></tr>
+<tr><th scope="row">Confirmation automatique jusqu’à</th><td>6 personnes. Au-delà, c’est vous qui acceptez.</td></tr>
+<tr><th scope="row">Onglet Horaires</th><td>Premier et dernier créneau de chaque service. Laissez vide un service fermé.</td></tr>
+<tr><th scope="row">Code de gestion</th><td>Le mot de passe de votre page de gestion.</td></tr>
+</table>
+
+<h2>4. Relier le site</h2>
+<ol>
+<li>Dans Apps Script, cliquez sur <b>Déployer</b>, puis <b>Nouveau déploiement</b>. Avec la roue dentée, choisissez <b>Application Web</b>.</li>
+<li>Exécuter en tant que : <b>moi</b>. Qui a accès : <b>tout le monde</b>. Vos clients n’ont pas de compte à créer, et la feuille reste privée.</li>
+<li>Copiez l’adresse donnée, qui finit par <code>/exec</code>. Ouverte dans un navigateur, elle affiche « Le moteur de réservation fonctionne ».</li>
+<li>Dans <code>infos.js</code>, collez-la entre les guillemets de <code>moteur: ''</code>.</li>
+</ol>
+
+<h2>5. Mettre en ligne et essayer</h2>
+<ol>
+<li>Envoyez tout le dossier du site chez votre hébergeur. N’importe lequel convient, il n’a rien à installer.</li>
+<li>Réservez une table avec votre propre e-mail. Vous recevez la confirmation, et le restaurant reçoit l’alerte. Regardez aussi dans les indésirables.</li>
+<li>Annulez-la avec le lien reçu, puis vérifiez qu’elle disparaît de la page de gestion.</li>
+<li>Sur le téléphone du restaurant, ouvrez <code>votre-site.fr/gestion.html</code>, entrez le code, puis ajoutez la page à l’écran d’accueil.</li>
+</ol>
+
+<h2>À savoir</h2>
+<p><b>Limite d’envoi.</b> Un compte Gmail gratuit peut envoyer 100 e-mails par jour avec ce système. Une réservation en utilise deux, plus un rappel la veille : comptez une trentaine de réservations par jour. Au-delà, elles sont toujours enregistrées, mais sans e-mail. Un compte Google Workspace monte à 1 500.</p>
+<p><b>SMS.</b> Le bouton « SMS » de la page de gestion ouvre votre téléphone avec le message déjà écrit. Il part de votre forfait.</p>
+<p><b>Modifier le programme plus tard.</b> Dans <b>Déployer</b>, choisissez <b>Gérer les déploiements</b>, modifiez celui qui existe et prenez une nouvelle version. Un nouveau déploiement donnerait une autre adresse, à recoller dans <code>infos.js</code>.</p>
+<p><b>Données des clients.</b> Les coordonnées sont effacées 90 jours après la venue. Ajoutez une ligne sur les réservations dans les mentions légales du site.</p>
+</main>
+</body>
+</html>

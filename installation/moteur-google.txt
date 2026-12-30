@@ -1,0 +1,495 @@
+/* ------------------------------------------------------------------
+   MOTEUR DE RÉSERVATION DE L'ÉMERAUDE
+
+   Ce texte se colle dans Google Apps Script (voir guide.html).
+   Il n'y a rien à modifier ici : tous les réglages se font ensuite
+   dans la feuille Google, onglets « Réglages », « Horaires » et
+   « Fermetures ».
+
+   La page reservation.html en mode démonstration exécute ce même
+   fichier, avec un faux Google : ce que vous essayez sur votre
+   ordinateur est donc bien ce qui tournera en ligne.
+------------------------------------------------------------------- */
+
+/* À lancer une seule fois. La relancer ne supprime rien. */
+function installer() {
+  const classeur = SpreadsheetApp.getActiveSpreadsheet();
+  PropertiesService.getScriptProperties().setProperty('classeur', classeur.getId());
+
+  onglet_('Réservations', [COLONNES.map((c) => c[1])]);
+  onglet_('Horaires', [
+    ['Jour', 'Midi, premier créneau', 'Midi, dernier créneau', 'Soir, premier créneau', 'Soir, dernier créneau'],
+    ['Lundi', '', '', '', ''],
+    ['Mardi', '12:00', '13:30', '18:30', '22:00'],
+    ['Mercredi', '12:00', '13:30', '18:30', '22:00'],
+    ['Jeudi', '12:00', '13:30', '18:30', '22:00'],
+    ['Vendredi', '12:00', '13:30', '18:30', '22:00'],
+    ['Samedi', '12:00', '13:30', '18:30', '22:00'],
+    ['Dimanche', '', '', '18:30', '22:00'],
+  ]);
+  onglet_('Fermetures', [['Date', 'Service (midi, soir ou journée)', 'Motif']]);
+
+  const code = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+  onglet_('Réglages', [['Réglage', 'Valeur', 'À quoi ça sert']].concat(REGLAGES.map(([nom, valeur, aide]) => [
+    nom,
+    nom === R.code ? code : nom === R.email ? Session.getEffectiveUser().getEmail() : valeur,
+    aide,
+  ])));
+
+  if (!ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'chaqueMatin')) {
+    ScriptApp.newTrigger('chaqueMatin').timeBased().inTimezone(FUSEAU).everyDays(1).atHour(10).create();
+  }
+  console.log('Installation terminée. Votre code de gestion est dans l’onglet Réglages.');
+}
+
+const FUSEAU = 'Europe/Paris';
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+const CONFIRMEE = 'Confirmée', ATTENTE = 'En attente', REFUSEE = 'Refusée', ANNULEE = 'Annulée';
+
+const COLONNES = [
+  ['date', 'Date'], ['heure', 'Heure'], ['service', 'Service'], ['nom', 'Nom'], ['personnes', 'Personnes'],
+  ['telephone', 'Téléphone'], ['email', 'E-mail'], ['message', 'Message'], ['statut', 'Statut'],
+  ['recue', 'Reçue le'], ['origine', 'Origine'], ['rappel', 'Rappel envoyé'], ['id', 'Référence'], ['jeton', 'Clé (ne pas modifier)'],
+];
+
+const R = {
+  email: 'E-mail du restaurant',
+  telephone: 'Téléphone du restaurant',
+  adresse: 'Adresse du restaurant',
+  site: 'Adresse du site',
+  plafond: 'Couverts en ligne par service',
+  auto: 'Confirmation automatique jusqu’à',
+  max: 'Personnes maximum en ligne',
+  delai: 'Délai minimum en minutes',
+  jours: 'Jours ouverts à la réservation',
+  pas: 'Minutes entre deux créneaux',
+  rappel: 'Rappel la veille',
+  garde: 'Effacer les fiches après (jours)',
+  code: 'Code de gestion',
+};
+
+const REGLAGES = [
+  [R.email, '', 'Les nouvelles réservations arrivent ici.'],
+  [R.telephone, '04 87 61 00 97', 'Affiché dans les e-mails des clients.'],
+  [R.adresse, '14 quai Hippolyte Jaÿr, 69009 Lyon', 'Affichée dans les e-mails des clients.'],
+  [R.site, '', 'Par exemple https://www.mon-restaurant.fr. Sert aux liens dans les e-mails.'],
+  [R.plafond, '40', 'Quand ce nombre est atteint, le service s’affiche complet sur le site.'],
+  [R.auto, '6', 'Au-delà de ce nombre de personnes, vous acceptez ou refusez vous-même. Mettez 0 pour tout valider à la main.'],
+  [R.max, '12', 'Au-delà, le site demande d’appeler.'],
+  [R.delai, '60', 'Temps minimum entre la réservation et l’arrivée.'],
+  [R.jours, '45', 'Jusqu’à combien de jours à l’avance on peut réserver.'],
+  [R.pas, '30', ''],
+  [R.rappel, 'oui', 'oui ou non. E-mail envoyé la veille vers 10 h, avec un lien pour annuler.'],
+  [R.garde, '90', 'Les coordonnées des clients sont supprimées ce nombre de jours après leur venue.'],
+  [R.code, '', 'Demandé par la page gestion.html. Ne le donnez qu’à votre équipe. Pour le changer, écrivez-en un autre, long.'],
+];
+
+/* ================= FEUILLE GOOGLE ================= */
+
+function classeur_() {
+  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('classeur'));
+}
+
+/* L'apostrophe force Google à garder du texte : une saisie qui commence
+   par « = » ne devient jamais une formule, et « 06 » garde son zéro. */
+const texte_ = (v) => `'${v === null || v === undefined ? '' : v}`;
+const lu_ = (v) => String(v).replace(/^'/, '').trim();
+
+function onglet_(nom, lignes) {
+  const c = classeur_();
+  if (c.getSheetByName(nom)) return;
+  const f = c.insertSheet(nom);
+  f.getRange(1, 1, lignes.length, lignes[0].length).setValues(lignes.map((l) => l.map(texte_)));
+  f.getRange(1, 1, 1, lignes[0].length).setFontWeight('bold');
+  f.setFrozenRows(1);
+}
+
+const lignes_ = (nom) => classeur_().getSheetByName(nom).getDataRange().getDisplayValues().slice(1).map((l) => l.map(lu_));
+
+/* accepte 2027-01-31 et 31/01/2027, au cas où une date est tapée à la main */
+function date_(v) {
+  const fr = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
+  return fr ? `${fr[3]}-${fr[2].padStart(2, '0')}-${fr[1].padStart(2, '0')}` : v;
+}
+function heure_(v) {
+  const h = /^(\d{1,2})[:hH](\d{2})?/.exec(v);
+  return h ? `${h[1].padStart(2, '0')}:${h[2] || '00'}` : '';
+}
+
+function reglages_() {
+  const lu = {};
+  lignes_('Réglages').forEach(([nom, valeur]) => { lu[nom] = valeur; });
+  const S = {};
+  Object.keys(R).forEach((cle) => {
+    const defaut = REGLAGES.find(([nom]) => nom === R[cle])[1];
+    const valeur = lu[R[cle]] === undefined ? defaut : lu[R[cle]];
+    S[cle] = /^\d+$/.test(defaut) ? (/^\d+$/.test(valeur) ? Number(valeur) : Number(defaut)) : valeur;
+  });
+  S.pas = Math.max(5, S.pas);
+  S.site = S.site.replace(/\/(index\.html)?$/, '');
+  if (S.site && !/^https?:\/\//.test(S.site)) S.site = `https://${S.site}`;
+  return S;
+}
+
+function reservations_() {
+  return lignes_('Réservations').map((l, n) => {
+    const r = { ligne: n + 2 };
+    COLONNES.forEach(([cle], k) => { r[cle] = l[k] || ''; });
+    r.date = date_(r.date);
+    r.heure = heure_(r.heure);
+    r.personnes = Number(r.personnes) || 0;
+    return r;
+  }).filter((r) => r.date);
+}
+
+function ecrire_(r) {
+  classeur_().getSheetByName('Réservations').appendRow(COLONNES.map(([cle]) => texte_(r[cle])));
+}
+function changer_(r, cle, valeur) {
+  r[cle] = valeur;
+  classeur_().getSheetByName('Réservations').getRange(r.ligne, COLONNES.findIndex(([c]) => c === cle) + 1).setValue(texte_(valeur));
+}
+
+/* une seule écriture à la fois : deux clients ne prennent pas la même dernière table */
+function seul_(faire) {
+  const verrou = LockService.getScriptLock();
+  verrou.waitLock(15000);
+  try {
+    const resultat = faire();
+    SpreadsheetApp.flush();
+    return resultat;
+  } finally {
+    verrou.releaseLock();
+  }
+}
+
+/* ================= DATES ================= */
+
+const paris_ = (quand) => Utilities.formatDate(quand, FUSEAU, 'yyyy-MM-dd HH:mm');
+const plusJours_ = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const enDate_ = (iso) => new Date(`${iso}T12:00:00Z`);
+function dateLongue_(iso) {
+  const d = enDate_(iso), n = d.getUTCDate();
+  return `${JOURS[d.getUTCDay()]} ${n === 1 ? '1er' : n} ${MOIS[d.getUTCMonth()]}`;
+}
+const heureLongue_ = (h) => h.replace(':', 'h').replace(/^0/, '').replace(/h00$/, 'h');
+const pers_ = (n) => `${n} personne${n > 1 ? 's' : ''}`;
+
+/* ================= PLACES ================= */
+
+const occupe_ = (r) => r.statut === CONFIRMEE || r.statut === ATTENTE;
+
+function calendrier_(S, reservations) {
+  const horaires = {};
+  lignes_('Horaires').forEach(([jour, ...h]) => { horaires[jour.toLowerCase()] = h.map(heure_); });
+  const fermetures = {};
+  lignes_('Fermetures').forEach(([d, service]) => {
+    const jour = date_(d);
+    (/midi/i.test(service) ? ['midi'] : /soir/i.test(service) ? ['soir'] : ['midi', 'soir']).forEach((s) => { fermetures[`${jour} ${s}`] = true; });
+  });
+  const pris = {};
+  reservations.filter(occupe_).forEach((r) => { const k = `${r.date} ${r.service}`; pris[k] = (pris[k] || 0) + r.personnes; });
+
+  const aujourdhui = paris_(new Date()).slice(0, 10);
+  const plusTot = paris_(new Date(Date.now() + S.delai * 6e4));
+  const minutes = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+  return Array.from({ length: S.jours + 1 }, (_, n) => {
+    const date = plusJours_(aujourdhui, n);
+    const h = horaires[JOURS[enDate_(date).getUTCDay()]] || [];
+    const services = [['midi', h[0], h[1]], ['soir', h[2], h[3]]].filter(([, a, b]) => a && b).map(([nom, a, b]) => {
+      const creneaux = [];
+      for (let m = minutes(a); m <= minutes(b); m += S.pas) {
+        const heure = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        if (`${date} ${heure}` >= plusTot) creneaux.push(heure);
+      }
+      const cle = `${date} ${nom}`;
+      return { nom, creneaux, pris: pris[cle] || 0, ferme: !!fermetures[cle], libre: fermetures[cle] ? 0 : Math.max(0, S.plafond - (pris[cle] || 0)) };
+    });
+    return { date, services };
+  });
+}
+
+/* ================= DEMANDES DU SITE ================= */
+
+function doGet() {
+  return ContentService.createTextOutput('Le moteur de réservation fonctionne. Collez cette adresse dans infos.js.');
+}
+
+function doPost(e) {
+  let reponse;
+  try {
+    const demande = JSON.parse(e.postData.contents);
+    const action = Object.prototype.hasOwnProperty.call(ACTIONS, demande.action) && ACTIONS[demande.action];
+    if (!action) refuser_('Demande inconnue.');
+    const S = reglages_();
+    if (demande.action.indexOf('gestion.') === 0 && (S.code.length < 6 || demande.code !== S.code)) {
+      Utilities.sleep(700);
+      refuser_('Ce code n’est pas le bon.', 'code');
+    }
+    reponse = Object.assign({ ok: true }, action(demande, S));
+  } catch (err) {
+    if (!err.pourLeClient) console.error(err && err.stack || err);
+    reponse = { ok: false, type: err.type || '', erreur: err.pourLeClient ? err.message : 'Un problème technique empêche la réservation. Appelez-nous.' };
+  }
+  return ContentService.createTextOutput(JSON.stringify(reponse)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function refuser_(message, type) {
+  throw Object.assign(new Error(message), { pourLeClient: true, type: type || '' });
+}
+
+const ACTIONS = {
+  /* jours et créneaux proposés aux clients */
+  'calendrier': (d, S) => ({
+    max: S.max,
+    auto: S.auto,
+    jours: calendrier_(S, reservations_()).map(({ date, services }) => ({
+      date,
+      services: services.map(({ nom, creneaux, libre }) => ({ nom, creneaux, libre: Math.min(libre, S.max) })),
+    })),
+  }),
+
+  'reserver': (d, S) => {
+    if (d.site) refuser_('Demande refusée.'); // champ caché, rempli seulement par les robots
+    const r = fiche_(d, true);
+    if (r.personnes > S.max) refuser_(`Au-delà de ${S.max} personnes, appelez-nous.`);
+    seul_(() => {
+      const toutes = reservations_(), maintenant = paris_(new Date());
+      const jour = calendrier_(S, toutes).find((j) => j.date === r.date);
+      const service = jour && jour.services.find((s) => s.creneaux.indexOf(r.heure) >= 0);
+      if (!service || service.ferme) refuser_('Ce créneau n’est plus proposé. Choisissez-en un autre.', 'places');
+      if (service.libre < r.personnes) refuser_('Ce service vient de se remplir. Choisissez un autre créneau.', 'places');
+      r.service = service.nom;
+
+      const siennes = toutes.filter((x) => occupe_(x) && `${x.date} ${x.heure}` >= maintenant && (x.email.toLowerCase() === r.email.toLowerCase() || x.telephone === r.telephone));
+      if (siennes.some((x) => x.date === r.date && x.service === r.service)) refuser_('Vous avez déjà une réservation pour ce service. Regardez vos e-mails, ou appelez-nous pour la modifier.');
+      if (siennes.length >= 3) refuser_('Vous avez déjà trois réservations à venir. Appelez-nous pour en ajouter une.');
+      const ilYAUneHeure = paris_(new Date(Date.now() - 36e5));
+      if (toutes.filter((x) => x.origine === 'Site' && x.recue >= ilYAUneHeure).length >= 30) refuser_('Beaucoup de demandes en ce moment. Appelez-nous pour réserver.');
+
+      r.statut = r.personnes <= S.auto ? CONFIRMEE : ATTENTE;
+      r.origine = 'Site';
+      enregistrer_(r);
+    });
+    const prevenu = mailClient_(r, S);
+    mailRestaurant_(r, S, r.statut === ATTENTE ? 'À confirmer' : 'Nouvelle réservation', prevenu);
+    return { statut: r.statut, id: r.id, jeton: r.jeton, prevenu };
+  },
+
+  /* le client ouvre le lien reçu par e-mail */
+  'voir': (d) => ({ reservation: public_(sienne_(d)) }),
+
+  'annuler': (d, S) => {
+    let r;
+    seul_(() => {
+      r = sienne_(d);
+      if (!occupe_(r)) refuser_('Cette réservation est déjà annulée.');
+      if (`${r.date} ${r.heure}` < paris_(new Date())) refuser_('Cette réservation est passée.');
+      changer_(r, 'statut', ANNULEE);
+    });
+    mailClient_(r, S);
+    mailRestaurant_(r, S, 'Annulée par le client');
+    return { reservation: public_(r) };
+  },
+
+  /* ----- page gestion.html ----- */
+  'gestion.liste': (d, S) => liste_(S),
+
+  'gestion.statut': (d, S) => {
+    if ([CONFIRMEE, REFUSEE, ANNULEE].indexOf(d.statut) < 0) refuser_('Statut inconnu.');
+    let r, change = false;
+    seul_(() => {
+      r = reservations_().find((x) => x.id && x.id === d.id);
+      if (!r) refuser_('Réservation introuvable.');
+      change = r.statut !== d.statut;
+      if (change) changer_(r, 'statut', d.statut);
+    });
+    const prevenu = change && mailClient_(r, S);
+    return Object.assign({ prevenu }, liste_(S));
+  },
+
+  'gestion.ajouter': (d, S) => {
+    const r = fiche_(d, false);
+    if (r.date < paris_(new Date()).slice(0, 10)) refuser_('Cette date est passée.');
+    r.service = r.heure < '16:00' ? 'midi' : 'soir';
+    r.statut = CONFIRMEE;
+    r.origine = 'Restaurant';
+    seul_(() => enregistrer_(r));
+    const prevenu = mailClient_(r, S);
+    return Object.assign({ prevenu, id: r.id }, liste_(S));
+  },
+
+  'gestion.fermer': (d, S) => {
+    if (!/^\d{4}-\d\d-\d\d$/.test(d.date) || ['midi', 'soir'].indexOf(d.service) < 0) refuser_('Service inconnu.');
+    seul_(() => {
+      const f = classeur_().getSheetByName('Fermetures');
+      const lignes = lignes_('Fermetures');
+      if (d.ferme) {
+        f.appendRow([d.date, d.service, 'Fermé depuis la page de gestion'].map(texte_));
+        return;
+      }
+      for (let n = lignes.length - 1; n >= 0; n--) {
+        const [jour, service] = lignes[n];
+        if (date_(jour) !== d.date) continue;
+        const journee = !/midi|soir/i.test(service);
+        if (!journee && service.toLowerCase().indexOf(d.service) < 0) continue;
+        f.deleteRow(n + 2);
+        if (journee) f.appendRow([d.date, d.service === 'midi' ? 'soir' : 'midi', ''].map(texte_)); // l'autre service reste fermé
+      }
+    });
+    return liste_(S);
+  },
+};
+
+function liste_(S) {
+  const toutes = reservations_(), aujourdhui = paris_(new Date()).slice(0, 10);
+  return {
+    aujourdhui,
+    plafond: S.plafond,
+    max: S.max,
+    pas: S.pas,
+    siteRegle: !!S.site,
+    jours: calendrier_(S, toutes).map(({ date, services }) => ({ date, services: services.map(({ nom, pris, ferme }) => ({ nom, pris, ferme })) })),
+    reservations: toutes.filter((r) => r.date >= aujourdhui)
+      .sort((a, b) => `${a.date} ${a.heure}`.localeCompare(`${b.date} ${b.heure}`))
+      .map(({ id, date, heure, service, nom, personnes, telephone, email, message, statut, origine }) => ({ id, date, heure, service, nom, personnes, telephone, email, message, statut, origine })),
+  };
+}
+
+const public_ = ({ date, heure, nom, personnes, statut }) => ({ date, heure, nom, personnes, statut });
+
+function sienne_(d) {
+  const r = reservations_().find((x) => x.id && x.id === d.id && x.jeton && x.jeton === d.jeton);
+  if (!r) refuser_('Cette réservation est introuvable. Appelez-nous si vous voulez la modifier.');
+  return r;
+}
+
+/* vérifie et nettoie ce que le client a tapé */
+function fiche_(d, obligatoire) {
+  const propre = (v, max) => String(v === null || v === undefined ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const r = {
+    date: propre(d.date, 10), heure: propre(d.heure, 5), nom: propre(d.nom, 60), personnes: Number(d.personnes),
+    telephone: propre(d.telephone, 30), email: propre(d.email, 120), message: propre(d.message, 300), rappel: '',
+  };
+  if (!/^\d{4}-\d\d-\d\d$/.test(r.date) || isNaN(enDate_(r.date))) refuser_('Choisissez un jour.');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.heure)) refuser_('Choisissez une heure.');
+  if (!Number.isInteger(r.personnes) || r.personnes < 1 || r.personnes > 200) refuser_('Indiquez le nombre de personnes.');
+  if (r.nom.length < 2 || /https?:|www\.|[<>\/@]/i.test(r.nom)) refuser_('Indiquez votre nom.', 'nom');
+  if (r.telephone || obligatoire) {
+    const t = r.telephone.replace(/\(0\)/, '').replace(/[^\d+]/g, '').replace(/^00/, '+');
+    const international = /^0[1-9]\d{8}$/.test(t) ? `+33${t.slice(1)}` : t;
+    if (!/^\+\d{8,15}$/.test(international)) refuser_('Ce numéro de téléphone semble incomplet.', 'telephone');
+    r.telephone = international;
+  }
+  if ((r.email || obligatoire) && !/^[^\s@,;:<>"']+@[^\s@,;:<>"']+\.[^\s@,;:<>"'.]{2,}$/.test(r.email)) refuser_('Cette adresse e-mail semble incomplète.', 'email');
+  return r;
+}
+
+function enregistrer_(r) {
+  const cle = () => Utilities.getUuid().replace(/-/g, '');
+  r.id = cle().slice(0, 10);
+  r.jeton = cle();
+  r.recue = paris_(new Date());
+  ecrire_(r);
+}
+
+/* ================= CHAQUE MATIN ================= */
+
+/* rappels pour le lendemain, puis suppression des vieilles fiches */
+function chaqueMatin() {
+  const S = reglages_(), aujourdhui = paris_(new Date()).slice(0, 10);
+  if (/^oui$/i.test(S.rappel)) {
+    const demain = plusJours_(aujourdhui, 1);
+    reservations_()
+      .filter((r) => r.date === demain && r.statut === CONFIRMEE && r.email && !r.rappel && r.recue.slice(0, 10) !== aujourdhui)
+      .forEach((r) => {
+        if (!mailClient_(r, S, true)) return;
+        // relue sous verrou : une ligne a pu bouger entre-temps
+        seul_(() => { const x = reservations_().find((y) => y.id === r.id); if (x) changer_(x, 'rappel', 'oui'); });
+      });
+  }
+  if (S.garde > 0) {
+    seul_(() => {
+      const limite = plusJours_(aujourdhui, -S.garde), f = classeur_().getSheetByName('Réservations');
+      reservations_().filter((r) => /^\d{4}-\d\d-\d\d$/.test(r.date) && r.date < limite).reverse().forEach((r) => f.deleteRow(r.ligne));
+    });
+  }
+}
+
+/* ================= E-MAILS ================= */
+
+const html_ = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function gabarit_(titre, intro, lignes, suite) {
+  const police = 'font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#2c2c2c';
+  return `<div style="background:#d8cbb8;padding:32px 12px"><table role="presentation" align="center" width="100%" style="max-width:520px;margin:0 auto;border-collapse:collapse">
+<tr><td style="${police};padding-bottom:28px">L’Émeraude</td></tr>
+<tr><td style="font-family:Georgia,serif;font-size:40px;line-height:1.05;letter-spacing:-1px;color:#2c2c2c;padding-bottom:18px">${html_(titre)}</td></tr>
+<tr><td style="${police};padding-bottom:22px">${html_(intro)}</td></tr>
+${lignes.filter((l) => l[1]).map(([nom, valeur]) => `<tr><td style="${police};border-top:1px solid #b6ab9c;padding:12px 0"><span style="color:#564f47">${html_(nom)}</span><br>${html_(valeur)}</td></tr>`).join('\n')}
+<tr><td style="${police};border-top:1px solid #b6ab9c;padding-top:22px">${suite}</td></tr>
+</table></div>`;
+}
+const bouton_ = (texte, lien) => `<a href="${html_(lien)}" style="display:inline-block;border:1px solid #2c2c2c;border-radius:3px;padding:14px 22px;color:#2c2c2c;text-decoration:none">${html_(texte)}</a>`;
+
+/* renvoie true si l'e-mail est parti. Un e-mail raté n'annule jamais une réservation. */
+function envoyer_(message) {
+  try {
+    if (!message.to || MailApp.getRemainingDailyQuota() < 1) return false;
+    MailApp.sendEmail(message);
+    return true;
+  } catch (err) {
+    console.error(err && err.stack || err);
+    return false;
+  }
+}
+
+function mailClient_(r, S, rappel) {
+  if (!r.email) return false;
+  const quand = `${dateLongue_(r.date)} à ${heureLongue_(r.heure)}`;
+  const actif = occupe_(r);
+  const [sujet, titre, intro] = rappel ? [`À demain, ${heureLongue_(r.heure)}`, 'À demain', `Bonjour ${r.nom}, nous vous attendons demain. Un empêchement ? Prévenez-nous, votre table fera un heureux.`]
+    : r.statut === CONFIRMEE ? [`Votre table est réservée, ${quand}`, 'C’est réservé', `Bonjour ${r.nom}, votre table vous attend.`]
+    : r.statut === ATTENTE ? [`Demande reçue, ${quand}`, 'Demande reçue', `Bonjour ${r.nom}, votre table n’est pas encore confirmée. Nous vérifions et vous répondons par e-mail.`]
+    : r.statut === REFUSEE ? [`Réservation impossible, ${quand}`, 'Pas de table cette fois', `Bonjour ${r.nom}, nous ne pouvons pas vous recevoir à ce créneau. Appelez-nous pour en trouver un autre.`]
+    : [`Réservation annulée, ${quand}`, 'Réservation annulée', `Bonjour ${r.nom}, votre réservation est annulée. À une prochaine fois.`];
+  const lien = S.site && r.jeton ? `${S.site}/reservation.html#annuler=${r.id}.${r.jeton}` : '';
+  const suite = (actif ? (lien ? `${bouton_('Annuler ma réservation', lien)}<br><br>Pour la modifier, appelez` : 'Pour modifier ou annuler, appelez') : 'Une question ? Appelez')
+    + ` le <a href="tel:${html_(S.telephone.replace(/\s/g, ''))}" style="color:#2c2c2c">${html_(S.telephone)}</a>.`;
+  const lignes = [['Quand', quand], ['Table', pers_(r.personnes)], ['Où', actif ? S.adresse : '']];
+  const message = {
+    to: r.email, name: 'L’Émeraude', subject: sujet,
+    body: `${intro}\n\n${lignes.filter((l) => l[1]).map((l) => l.join(' : ')).join('\n')}\n\n${lien && actif ? `Annuler : ${lien}\n` : ''}Téléphone : ${S.telephone}`,
+    htmlBody: gabarit_(titre, intro, lignes, suite),
+  };
+  if (S.email) message.replyTo = S.email;
+  if (r.statut === CONFIRMEE && !rappel) message.attachments = [agenda_(r, S)];
+  return envoyer_(message);
+}
+
+function mailRestaurant_(r, S, motif, prevenu) {
+  const quand = `${dateLongue_(r.date)}, ${heureLongue_(r.heure)}`;
+  const intro = r.statut === ATTENTE ? 'Cette table est retenue, mais le client attend votre réponse.' : r.statut === CONFIRMEE ? (prevenu ? 'Rien à faire : la confirmation est partie chez le client.' : 'L’e-mail de confirmation n’a pas pu partir : appelez le client.') : 'La table est de nouveau libre.';
+  const lignes = [['Quand', quand], ['Table', pers_(r.personnes)], ['Nom', r.nom], ['Téléphone', r.telephone], ['E-mail', r.email], ['Message', r.message]];
+  const suite = S.site ? bouton_(r.statut === ATTENTE ? 'Accepter ou refuser' : 'Voir les réservations', `${S.site}/gestion.html#jour=${r.date}`) : 'Ouvrez votre page de gestion pour voir les réservations.';
+  const message = {
+    to: S.email, name: 'Réservations L’Émeraude', subject: `${motif} : ${quand}, ${pers_(r.personnes)}, ${r.nom}`,
+    body: `${intro}\n\n${lignes.filter((l) => l[1]).map((l) => l.join(' : ')).join('\n')}${S.site ? `\n\n${S.site}/gestion.html#jour=${r.date}` : ''}`,
+    htmlBody: gabarit_(motif, intro, lignes, suite),
+  };
+  if (r.email) message.replyTo = r.email;
+  return envoyer_(message);
+}
+
+/* fichier que le client ajoute à son agenda */
+function agenda_(r, S) {
+  const debut = Utilities.parseDate(`${r.date} ${r.heure}`, FUSEAU, 'yyyy-MM-dd HH:mm');
+  const utc = (d) => Utilities.formatDate(d, 'UTC', "yyyyMMdd'T'HHmmss'Z'");
+  const t = (v) => String(v).replace(/([\\,;])/g, '\\$1');
+  const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//L Emeraude//Reservation//FR', 'BEGIN:VEVENT', `UID:${r.id}@emeraude`,
+    `DTSTAMP:${utc(new Date())}`, `DTSTART:${utc(debut)}`, `DTEND:${utc(new Date(debut.getTime() + 72e5))}`,
+    `SUMMARY:${t(`L’Émeraude, ${pers_(r.personnes)}`)}`, `LOCATION:${t(S.adresse)}`, 'END:VEVENT', 'END:VCALENDAR'];
+  return Utilities.newBlob(lignes.join('\r\n'), 'text/calendar', 'reservation.ics');
+}

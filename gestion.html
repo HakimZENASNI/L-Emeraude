@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réservations, L’Émeraude</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#d8cbb8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 260 220'%3E%3Cpath fill='none' stroke='%23d49653' stroke-width='14' stroke-linejoin='round' d='M80 10H160L226 64L120 190L14 64ZM14 64L78 90H162L226 64M78 90L120 190L162 90'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300&family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="reservation.css">
+<link rel="stylesheet" href="gestion.css">
+</head>
+<body>
+
+<form class="porte" hidden>
+  <h1>Réservations</h1>
+  <p id="porte-texte">Entrez le code de gestion. Il est dans la feuille Google, onglet « Réglages ».</p>
+  <div class="champs"><label class="large">Code de gestion<input name="code" type="password" autocomplete="current-password" required></label></div>
+  <button class="btn" type="submit">Entrer</button>
+  <p class="erreur" role="alert"></p>
+</form>
+
+<main class="bureau" hidden>
+  <header class="tete">
+    <h1>Réservations</h1>
+    <p class="fraicheur" role="status"></p>
+    <button type="button" class="btn" id="ajouter">Ajouter une table</button>
+  </header>
+
+  <section class="a-confirmer" hidden>
+    <h2></h2>
+    <ul class="fiches"></ul>
+  </section>
+
+  <nav class="bande" aria-label="Choisir un jour"></nav>
+
+  <section class="journee">
+    <h2></h2>
+    <div class="deux"></div>
+  </section>
+
+  <footer class="outils">
+    <button type="button" class="lien" id="actualiser">Actualiser</button>
+    <button type="button" class="lien" id="sortir">Oublier le code sur cet appareil</button>
+  </footer>
+</main>
+
+<dialog class="boite" id="question">
+  <h2></h2><p></p>
+  <div class="actions"><button type="button" class="btn" data-oui></button><button type="button" class="btn" data-non>Ne rien changer</button></div>
+</dialog>
+
+<dialog class="boite" id="nouvelle">
+  <header><h2>Ajouter une table</h2><button type="button" class="lien" data-fermer>Fermer</button></header>
+  <form novalidate>
+    <div class="champs">
+      <label>Nom<input name="nom" autocomplete="off" maxlength="60"><em></em></label>
+      <label>Personnes<input name="personnes" type="number" inputmode="numeric" min="1" max="200" value="2"></label>
+      <label>Jour<input name="date" type="date"></label>
+      <label>Heure<input name="heure" type="time" step="900" value="20:00"></label>
+      <label>Téléphone (facultatif)<input name="telephone" type="tel" autocomplete="off"><em></em></label>
+      <label>E-mail (facultatif)<input name="email" type="email" autocomplete="off"><em></em></label>
+      <label class="large">Note<input name="message" maxlength="300" autocomplete="off"></label>
+    </div>
+    <button class="btn" type="submit">Ajouter</button>
+    <p class="erreur" role="alert"></p>
+    <p class="aide">Avec un e-mail, le client reçoit sa confirmation tout seul.</p>
+  </form>
+</dialog>
+
+<div class="message" role="status" hidden></div>
+
+<script src="infos.js"></script>
+<script src="reservation-commun.js"></script>
+<script src="gestion.js"></script>
+</body>
+</html>
