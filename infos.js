@@ -21,7 +21,7 @@ window.INFOS = {
   // Tant que c'est vide, la page fonctionne en essai sur votre ordinateur, et
   // renvoie vers le téléphone et « secours » si le site est déjà en ligne.
   reservation: {
-    moteur: '',
+    moteur: 'https://script.googleusercontent.com/macros/echo?user_content_key=AYwcFupp4NV96rMRQm59a3tqC42IsOZ3Xt_SDuDEv9U_3EI1J-7Bw_yxSuspvuX3CA-MdmNINEyWoxYrdKq99esVGTgHOJrQV5w515H_tjuU41IpxmrMAHNcGtMRv3qzKIOBuJsrMUo42uf0o2iWqx7xqFmHX9ZVBQvSEwMbWd_xAmJqk4pDz2xE46iGTtIGAqwe4D5W0FCUXQihFOn0LqSFH_w7DZ6wsESmWQCkqXZigYpjTf1lSWRpuRJ6JmuA1tHytGdVOoInDItLZC-Ep2OeJLuBprUmhw&lib=Mu44B4M3DMpVSz5YOyTsxBTyVSOmWRBnc',
     secours: 'https://emeraude.eatbu.com/?lang=fr#reservation',
   },
 
